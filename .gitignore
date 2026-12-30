@@ -1,0 +1,22 @@
+# Inventory réel et secrets — jamais versionnés
+inventory/servers.local.yaml
+secrets*.yaml
+.env
+
+# Données personnelles (listes, lots, journaux, rebonds) — jamais versionnées
+*.csv
+!**/*.sample.csv
+
+# Artefacts de campagne
+batches/
+backup_*/
+*.log
+maillog*.txt
+rcpt_summary.txt
+pacing_report.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.DS_Store

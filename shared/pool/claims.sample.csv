@@ -1,0 +1,3 @@
+claimed_at,server_id,day,email,provider,source
+2027-01-05T08:15:02,vps01,1,jean.dupont@exemple.fr,microsoft,exemple_nettoye.csv
+2027-01-05T08:15:02,vps01,1,marie.martin@exemple.com,google,exemple_nettoye.csv

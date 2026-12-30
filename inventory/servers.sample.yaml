@@ -1,0 +1,62 @@
+# Inventaire des VPS d'envoi — GABARIT versionné (aucune valeur réelle).
+#
+#   cp inventory/servers.sample.yaml inventory/servers.local.yaml   # gitignoré
+#
+# 1 serveur = 1 VPS = 1 domaine = 1 IP. Les secrets ne sont JAMAIS écrits ici :
+# `password_env` donne le nom de la variable d'environnement lue au moment de
+# l'appel API (ou une référence Keychain, cf. inventory/README.md).
+
+version: 1
+
+defaults:
+  billionmail: "4.9.3"
+  timezone: Europe/Paris
+  ssh_user: root
+  ssh_port: 22
+  smtp_port: 25
+  ramp: ramp_7d
+  # Bridage Postfix de référence (README, règle 7) : ~10 msg/min par domaine
+  # de destination. Ne pas relâcher sans mesure sur check_pacing.sh.
+  postfix:
+    default_destination_recipient_limit: 1
+    default_destination_rate_delay: 6s
+    default_destination_concurrency_limit: 2
+
+servers:
+  - id: vps01
+    domain: exemple-01.tld
+    ip: 203.0.113.10
+    hostname: mail.exemple-01.tld          # HELO + PTR (le PTR doit pointer ici)
+    ssh_host: 203.0.113.10
+    api:
+      base: https://mail.exemple-01.tld
+      safepath: /<safepath>                # chemin secret du panneau
+      user: admin
+      password_env: BM_PASSWORD_VPS01      # jamais le mot de passe lui-même
+    dns:
+      spf: "v=spf1 ip4:203.0.113.10 -all"
+      dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-01.tld"
+      dkim_selector: ""                    # relevé au preflight (P2)
+    ramp: ramp_7d
+    status: draft                          # draft|preflight|warming|active|held
+    started_at: null                       # date ISO du jour 1 de la rampe
+    notes: ""
+
+  - id: vps02
+    domain: exemple-02.tld
+    ip: 203.0.113.11
+    hostname: mail.exemple-02.tld
+    ssh_host: 203.0.113.11
+    api:
+      base: https://mail.exemple-02.tld
+      safepath: /<safepath>
+      user: admin
+      password_env: BM_PASSWORD_VPS02
+    dns:
+      spf: "v=spf1 ip4:203.0.113.11 -all"
+      dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-02.tld"
+      dkim_selector: ""
+    ramp: ramp_7d
+    status: draft
+    started_at: null
+    notes: ""
