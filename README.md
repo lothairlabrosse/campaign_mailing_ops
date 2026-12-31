@@ -222,6 +222,26 @@ Garde-fous :
   aucun module warm-up (code 6 sinon) ; `--force` ne crée jamais de doublon,
   il déplace une tâche pas encore partie.
 
+## P3 — les stats multi-serveurs, % hard par canal
+
+`lib/stats_all.py` relit `state/gates.json` (aucun journal, aucun réseau) et
+cumule l'état des cinq VPS : en tête le **classement des canaux par % hard**
+(toutes journées, tous serveurs confondus), puis serveur par serveur le
+dernier jour évalué, le verdict du serveur et, canal par canal, le volume
+cumulé, le hard cumulé, le % hard et le dernier verdict.
+
+```bash
+python3 lib/stats_all.py                 # toute la flotte
+python3 lib/stats_all.py --server vps01  # un seul VPS
+```
+
+Le cumul vient des compteurs que `gate_evening.py --commit` historise
+désormais dans `history[]` (`volume`, `hard`, `policy`, `blocked_571`,
+`rate_428`…) : un état écrit avant cette version affiche « aucun compteur
+historisé » plutôt que des zéros trompeurs. Même convention que le contrôle du
+soir — % hard = hard (5.1.x) / volume du canal ; les 4.x et les 5.7.x sont
+comptés à part (`deferred`, `policy`).
+
 ## Nettoyage des listes (autre dépôt)
 
 Le nettoyage reste dans `python-email-validator/email_cleaner` :
@@ -245,7 +265,7 @@ résumé.
 | P0b | ce socle : arborescence, `lib/`, inventaire, rampe, pool | livré |
 | P1 | pool (265 262 adresses) + générateur du plan 6 jours (`lib/plan_6d.py`) | livré |
 | P2 | provisioning + preflight des 5 VPS | à venir |
-| P3 | stats multi-serveurs + % hard par canal | à venir |
+| P3 | stats multi-serveurs + % hard par canal (`lib/stats_all.py`) | livré |
 | P4 | `schedule_day.py --server` (API BillionMail par serveur) | livré |
 | P5 | contrôle du soir par canal + gel automatique (`lib/gate_evening.py`, `state/gates.json`) | livré |
 

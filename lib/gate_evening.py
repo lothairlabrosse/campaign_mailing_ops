@@ -52,6 +52,9 @@ DEFAULT_LOG = HERE / "maillog.txt"
 OK, NO_GROWTH, FREEZE, STOP, UNKNOWN = "ok", "no_growth", "freeze", "stop", "n/a"
 RANK = {OK: 0, UNKNOWN: 0, NO_GROWTH: 1, FREEZE: 2, STOP: 3}
 NO_CHANNEL = "?"                      # ligne du lot sans `attributes.provider`
+# Champs conservés dans `history[]` pour le cumul multi-serveurs (stats_all.py).
+HISTORY_FIELDS = ("verdict", "volume", "seen", "sent", "hard", "policy",
+                  "deferred", "soft", "blocked_571", "rate_428")
 
 
 def channel_lookup(ramp: dict) -> dict[str, str]:
@@ -209,7 +212,11 @@ def write_state(server_id: str, day: int, send_date: str, log: Path,
     prev = servers.get(server_id) or {}
     history = [h for h in prev.get("history", []) if h.get("day") != day]
     history.append({"day": day, "send_date": send_date,
-                    "verdicts": {k: v["verdict"] for k, v in stats.items()}})
+                    "verdicts": {k: v["verdict"] for k, v in stats.items()},
+                    # Compteurs du jour : stats_all.py (P3) cumule le % hard
+                    # par canal sur toute la flotte à partir d'ici.
+                    "channels": {k: {f: v.get(f) for f in HISTORY_FIELDS}
+                                 for k, v in stats.items()}})
     history.sort(key=lambda h: h["day"])
     servers[server_id] = {
         "evaluated_at": dt.datetime.now().replace(microsecond=0).isoformat(),

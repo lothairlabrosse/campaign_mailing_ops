@@ -42,9 +42,10 @@ des données de campagne réelles).
 |---|---|
 | `plan_6d.py` | générateur du lot du jour par VPS (P1) : volumes lus dans `ramp/ramp_6d.yaml`, tirage stratifié par canal, sortie au format d'import BillionMail, réservation dans `shared/pool/claims.csv` ; applique les verdicts du contrôle du soir (`state/gates.json`) au jour suivant |
 | `gate_evening.py` | contrôle du soir (P5) : taux hard / policy par canal (lot du jour × maillog × `analyze_bounces.classify`), seuils lus dans `gates:` de la rampe, `--commit` → `state/gates.json` |
+| `stats_all.py` | stats multi-serveurs (P3) : relit `state/gates.json` (compteurs historisés par `gate_evening.py --commit`) et classe les canaux par % hard ; sortie texte, aucun réseau |
 | `simple_yaml.py` | lecteur du sous-ensemble YAML utilisé par la rampe et l'inventaire — **aucune dépendance** (PyYAML n'est ni sur le poste ni dans le venv) ; lève sur les ancres, le multi-lignes et `|`/`>` plutôt que de mal lire |
 | `test_schedule_day.py` | tests de `schedule_day.py --server` (P4) : inventaire temporaire, sous-lots dans `/tmp`, aucun panneau contacté — `python3 lib/test_schedule_day.py` |
-| `test_gate_evening.py` | tests de `gate_evening.py` et du bouclage vers `plan_6d.py` : pool synthétique et inventaire d'exemple dans `/tmp`, le dépôt n'est jamais touché — `python3 lib/test_gate_evening.py` |
+| `test_gate_evening.py` | tests de `gate_evening.py`, du bouclage vers `plan_6d.py` et de `stats_all.py` : pool synthétique et inventaire d'exemple dans `/tmp`, le dépôt n'est jamais touché — `python3 lib/test_gate_evening.py` |
 
 ## Écarts par rapport au pilote
 
@@ -60,6 +61,11 @@ des données de campagne réelles).
   veille et **re-plafonne Gmail** à `max_share` du nouveau total (sans quoi un
   canal gelé ferait passer Gmail de 10 % à 18 %). Un état du jour même est
   ignoré : il ne pilote que J+1.
+- `stats_all.py` (P3) : le pilote regardait un seul serveur à la fois
+  (`stats_lot.py`, maillog du VPS). Ici la vue est la flotte : les compteurs
+  par canal sont historisés dans `state/gates.json` (`history[].channels`) au
+  moment du `--commit`, et `stats_all.py` les cumule sans relire un journal ni
+  ouvrir de connexion.
 - `schedule_day.py --server` (P4) : le pilote se connectait à un seul panneau
   avec `--api` / `--user` / `BM_PASSWORD`. Ici `--server <id>` lit
   `api.base`, `api.safepath`, `api.user` et `api.password_env` dans

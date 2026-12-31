@@ -15,6 +15,7 @@ Couvre :
   4. entrées manuelles : `--complaints`, `--dnsbl listed` (tout gelé)
   5. chaîne complète : lot J3 + maillog -> state/gates.json -> plan J4
   6. plan_6d : J+1 seulement, gel total -> rc 3, no_growth, Gmail re-plafonné
+  7. stats_all : compteurs historisés dans gates.json, % hard par canal
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_evening as ge  # noqa: E402
 import plan_6d  # noqa: E402
 import simple_yaml  # noqa: E402
+import stats_all  # noqa: E402
 
 RAMP = Path(__file__).resolve().parent.parent / "ramp" / "ramp_6d.yaml"
 DAY = "2026-12-31"
@@ -297,6 +299,32 @@ def _chain(plan, ge, tmp: Path, check) -> None:
     hist = doc["servers"]["vps01"]["history"]
     check("historique : un seul enregistrement par jour",
           [h["day"] for h in hist] == [3], [h["day"] for h in hist])
+
+    print("\n7. stats_all — % hard par canal, cumulé sur la flotte")
+    rc, out, err = quiet(ge.main, ["vps01", "3", "--date", DAY,
+                                   "--log", str(log), "--commit"])
+    check("état réécrit avec les compteurs du jour", rc == 0, err)
+    doc = json.loads(plan.STATE.read_text(encoding="utf-8"))
+    hist = doc["servers"]["vps01"]["history"]
+    check("history[] porte les compteurs (volume, hard, policy)",
+          hist[0]["channels"]["gmail"]["hard"] == 4
+          and hist[0]["channels"]["gmail"]["volume"] == 80
+          and hist[0]["channels"]["gmail"]["policy"] == 1,
+          hist[0]["channels"])
+    rc, out, err = quiet(stats_all.main, ["--state", str(plan.STATE)])
+    check("stats_all : rc 0", rc == 0, err)
+    check("cumul flotte : gmail 4/80 = 5,00 %, hors_google 5/690 = 0,72 %",
+          "5.00%" in out and "0.72%" in out, out)
+    check("le classement met gmail en tête",
+          out.index("gmail") < out.index("hors_google"), out)
+    check("le jour et le verdict du serveur sont rappelés",
+          "dernier jour J3" in out and "stop" in out, out)
+    rc, out, err = quiet(stats_all.main, ["--state", str(plan.STATE),
+                                          "--server", "vps99"])
+    check("serveur inconnu -> rc 1", rc == 1, rc)
+    rc, out, err = quiet(stats_all.main, ["--state", str(tmp / "absent.json")])
+    check("état absent -> rc 1 et message clair", rc == 1
+          and "gate_evening.py" in err, err)
 
 
 if __name__ == "__main__":
