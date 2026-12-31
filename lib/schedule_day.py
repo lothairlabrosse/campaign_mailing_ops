@@ -40,6 +40,18 @@ USAGE :
     python3 schedule_day.py day_10.csv --date 2026-12-24 --copy-from-task 41 \\
         --api https://hote/<safepath> --user admin --apply
     BM_PASSWORD=... python3 schedule_day.py day_10.csv --api ... --user admin --apply
+
+Avec l'inventaire (P4) : `--server vps01` remplace `--api` / `--user` par
+`api.base` + `api.safepath` et `api.user` de `inventory/servers.local.yaml`
+(repli : `servers.sample.yaml`), et lit le mot de passe dans la variable
+d'environnement nommée par `api.password_env` (jamais sur la ligne de
+commande, jamais dans le dépôt). Le lot doit porter l'id du serveur
+(`lots/vps01_j<N>.csv`) : un lot d'un autre VPS est refusé (chaque VPS a son
+domaine, donc son lot).
+
+    python3 schedule_day.py lots/vps01_j3.csv --server vps01 --copy-from-task 41
+    BM_PASSWORD_VPS01=... python3 schedule_day.py lots/vps01_j3.csv \\
+        --server vps01 --copy-from-task 41 --apply
 """
 from __future__ import annotations
 
@@ -57,12 +69,41 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import plan_6d
 import split_batch
 
 HERE = Path(__file__).resolve().parent
 OUTDIR = split_batch.OUTDIR
 DEFAULT_TZ = "Europe/Paris"
 MIN_LEAD_S = 120          # marge minimale entre « maintenant » et le 1er envoi
+
+
+def server_defaults(server_id: str) -> dict:
+    """Connexion d'un VPS lue dans l'inventaire (`--server`, P4).
+
+    Aucun secret n'est lu ici : `api.password_env` est le NOM de la variable
+    d'environnement que `main()` ira lire. Un `api.safepath` resté à sa valeur
+    de gabarit (`/<safepath>`) est refusé : l'inventaire n'est pas rempli.
+    """
+    servers, path = plan_6d.load_inventory()
+    srv = next((s for s in servers if str(s.get("id")) == server_id), None)
+    if srv is None:
+        raise SystemExit(
+            f"--server {server_id!r} absent de {path.name} (connus : "
+            + ", ".join(str(s.get("id")) for s in servers) + ")")
+    api = srv.get("api") or {}
+    base = str(api.get("base") or "").rstrip("/")
+    safepath = str(api.get("safepath") or "").strip("/")
+    if not base or "<" in base or "<" in safepath:
+        raise SystemExit(
+            f"{server_id} : api.base / api.safepath non renseignés dans "
+            f"{path.name} (valeur de gabarit ?) — renseigner l'inventaire "
+            f"local, ou passer --api / --user à la main")
+    return {"api": f"{base}/{safepath}" if safepath else base,
+            "user": str(api.get("user") or ""),
+            "password_env": str(api.get("password_env") or ""),
+            "domain": str(srv.get("domain") or ""),
+            "inventory": path}
 
 
 class ApiError(RuntimeError):
@@ -382,6 +423,12 @@ def main() -> int:
     if not lot.exists():
         print(f"{lot} introuvable", file=sys.stderr)
         return 1
+    srv = server_defaults(a.server) if a.server else None
+    if srv is not None and not lot.name.startswith(f"{a.server}_"):
+        print(f"X {lot.name} n'est pas un lot de {a.server} (attendu : "
+              f"{a.server}_j<N>.csv) : chaque VPS a son domaine, un lot ne "
+              "s'envoie que sur son serveur.", file=sys.stderr)
+        return 2
     tz = ZoneInfo(a.tz)
     now = dt.datetime.now(tz)
     if a.date is None:
@@ -395,6 +442,9 @@ def main() -> int:
     print()
     print(f"jour cible : {a.date:%d/%m/%Y} ({a.tz}) — il est "
           f"{now:%d/%m/%Y %H:%M}")
+    if srv is not None:
+        print(f"VPS {a.server} ({srv['domain']}) — panneau {srv['api']} "
+              f"(inventaire {srv['inventory'].name})")
     print()
     print(f"{'sous-lot':14s} {'adresses':>8s}  {'Send time':16s}  {'start_time':>10s}")
     for p in plan:
@@ -412,21 +462,24 @@ def main() -> int:
     if not a.apply:
         print("\n(simulation : rien n'a été créé — ajouter --apply)")
         return 0
-    if not a.api:
-        print("--api requis avec --apply (ex. https://hote/<safepath>)",
-              file=sys.stderr)
+    api_url = a.api or (srv["api"] if srv is not None else "")
+    if not api_url:
+        print("--api (ou --server <id>) requis avec --apply "
+              "(ex. https://hote/<safepath>)", file=sys.stderr)
         return 1
 
-    base, safepath = parse_api(a.api)
+    base, safepath = parse_api(api_url)
     if is_loopback(base) and not a.allow_local:
         print(f"X --api pointe sur {base} : serveur de test local, aucune tâche "
               "réelle ne serait créée. Donner l'URL du panneau, ou "
               "--allow-local pour un test volontaire.", file=sys.stderr)
         return 5
     api = Api(base, a.safepath or safepath)
-    user = a.user or os.environ.get("BM_USER", "")
+    user = (a.user or (srv["user"] if srv is not None else "")
+            or os.environ.get("BM_USER", ""))
     if not user:
-        print("--user (ou BM_USER) requis", file=sys.stderr)
+        print("--user (ou BM_USER, ou api.user de l'inventaire) requis",
+              file=sys.stderr)
         return 1
     try:
         state = api.login_state()
@@ -440,7 +493,12 @@ def main() -> int:
               f"fois dans le navigateur, ou attendre 5 min, puis relancer "
               f"cette commande.", file=sys.stderr)
         return 7
-    password = (a.password or os.environ.get("BM_PASSWORD")
+    # --server : le mot de passe est lu dans la variable nommée par
+    # api.password_env (`BM_PASSWORD_VPS01`) — jamais dans un fichier.
+    password = (a.password
+                or (os.environ.get(srv["password_env"], "")
+                    if srv is not None and srv["password_env"] else "")
+                or os.environ.get("BM_PASSWORD")
                 or getpass.getpass(f"mot de passe BillionMail pour {user} : "))
     try:
         api.login(user, password)
@@ -495,6 +553,10 @@ def parse_args():
                     help=f"fuseau du panneau (défaut {DEFAULT_TZ})")
     ap.add_argument("--threads", type=int, default=1,
                     help="threads de chaque tâche (défaut 1 = 1 200/min max)")
+    ap.add_argument("--server", default="",
+                    help="id du VPS dans l'inventaire (vps01…) : --api, --user "
+                         "et la variable du mot de passe (api.password_env) "
+                         "en sont déduits ; le lot doit être le sien")
     ap.add_argument("--api", default=os.environ.get("BM_API", ""),
                     help="URL du panneau, ex. https://hote/<safepath>")
     ap.add_argument("--safepath", default=os.environ.get("BM_SAFEPATH", ""),

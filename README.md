@@ -192,6 +192,36 @@ Ce que le contrôle garantit :
 - **rien d'automatique côté réseaux** : `--dnsbl` et `--complaints` sont des
   entrées manuelles (le script n'interroge ni liste noire ni boîte de plaintes).
 
+## P4 — programmation des sous-lots par serveur
+
+`lib/schedule_day.py` crée dans le panneau BillionMail du VPS les groupes et
+les tâches programmées du lot du jour (une tâche par sous-lot, à l'heure
+calculée sur la fenêtre 06:30 → 21:30). Avec l'inventaire, `--server` remplace
+`--api` / `--user` : `api.base` + `api.safepath` et `api.user` sont lus dans
+`inventory/servers.local.yaml` (repli : `servers.sample.yaml`), et le mot de
+passe dans la variable d'environnement nommée par `api.password_env` — jamais
+sur la ligne de commande, jamais dans un fichier du dépôt.
+
+```bash
+python3 lib/schedule_day.py lots/vps01_j3.csv --server vps01 --copy-from-task 41   # simulation
+BM_PASSWORD_VPS01=... python3 lib/schedule_day.py lots/vps01_j3.csv \
+    --server vps01 --copy-from-task 41 --apply
+python3 lib/test_schedule_day.py                                                   # vérification
+```
+
+Garde-fous :
+
+- **le lot doit être celui du serveur** (`vps01_j<N>.csv`) : un lot d'un autre
+  VPS est refusé — chaque VPS a son domaine, donc son lot (code 2) ;
+- un `api.safepath` resté au gabarit (`/<safepath>`) est refusé : l'inventaire
+  n'est pas renseigné (plutôt que d'envoyer le mot de passe sur une URL
+  incomplète) ;
+- **rien n'est créé sans `--apply`**, une heure déjà passée est refusée sauf
+  `--force`, un panneau joint sur `127.0.0.1` est refusé (code 5) ;
+- chaque tâche créée est relue : `start_time`, `threads` = 1, `pause` = 0,
+  aucun module warm-up (code 6 sinon) ; `--force` ne crée jamais de doublon,
+  il déplace une tâche pas encore partie.
+
 ## Nettoyage des listes (autre dépôt)
 
 Le nettoyage reste dans `python-email-validator/email_cleaner` :
@@ -216,7 +246,7 @@ résumé.
 | P1 | pool (265 262 adresses) + générateur du plan 6 jours (`lib/plan_6d.py`) | livré |
 | P2 | provisioning + preflight des 5 VPS | à venir |
 | P3 | stats multi-serveurs + % hard par canal | à venir |
-| P4 | `schedule_day.py --server` (API BillionMail par serveur) | à venir |
+| P4 | `schedule_day.py --server` (API BillionMail par serveur) | livré |
 | P5 | contrôle du soir par canal + gel automatique (`lib/gate_evening.py`, `state/gates.json`) | livré |
 
 ## Sécurité
