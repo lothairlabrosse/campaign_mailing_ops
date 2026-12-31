@@ -43,6 +43,7 @@ des données de campagne réelles).
 | `plan_6d.py` | générateur du lot du jour par VPS (P1) : volumes lus dans `ramp/ramp_6d.yaml`, tirage stratifié par canal, sortie au format d'import BillionMail, réservation dans `shared/pool/claims.csv` ; applique les verdicts du contrôle du soir (`state/gates.json`) au jour suivant |
 | `gate_evening.py` | contrôle du soir (P5) : taux hard / policy par canal (lot du jour × maillog × `analyze_bounces.classify`), seuils lus dans `gates:` de la rampe, `--commit` → `state/gates.json` |
 | `simple_yaml.py` | lecteur du sous-ensemble YAML utilisé par la rampe et l'inventaire — **aucune dépendance** (PyYAML n'est ni sur le poste ni dans le venv) ; lève sur les ancres, le multi-lignes et `|`/`>` plutôt que de mal lire |
+| `test_gate_evening.py` | tests de `gate_evening.py` et du bouclage vers `plan_6d.py` : pool synthétique et inventaire d'exemple dans `/tmp`, le dépôt n'est jamais touché — `python3 lib/test_gate_evening.py` |
 
 ## Écarts par rapport au pilote
 

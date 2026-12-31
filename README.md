@@ -165,6 +165,7 @@ python3 lib/gate_evening.py vps01 3                    # simulation
 python3 lib/gate_evening.py vps01 3 --commit           # → state/gates.json
 python3 lib/gate_evening.py vps01 3 --complaints 2 --dnsbl clean
 python3 lib/plan_6d.py vps01 4                         # le verdict pilote J+1
+python3 lib/test_gate_evening.py                       # vérification (pool synthétique, /tmp)
 ```
 
 | Verdict | Déclencheur (`gates:`) | Effet sur le lot du lendemain |
