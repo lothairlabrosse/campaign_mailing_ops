@@ -25,6 +25,9 @@ fi
 HOST="$1"
 RAWLOG="${2:-maillog.txt}"
 OUT="bounce.csv"
+# Un maillog par VPS (P5) : maillogs/<vps>.txt, lu par gate_evening.py.
+# Le script a fait `cd lib/` : le chemin est donc relatif a lib/.
+mkdir -p "$(dirname "$RAWLOG")"
 
 echo "-> lecture du maillog sur $HOST"
 set +e

@@ -8,6 +8,20 @@
 
 version: 1
 
+# 1 client = ses VPS et SES listes. Une adresse ne franchit jamais la frontière
+# entre deux clients : le pool est réservé par client, puis par serveur.
+# Les identifiants de listes sont ceux de shared/pool/prepare_sources.py
+#   A liste_mail_campagne.csv · B complement_liste_chauffe_meilleurassurance.csv
+#   C deuxieme_complement_SFR.txt
+# `servers` n'est pas répété ici : il se déduit du champ `client` de chaque VPS.
+clients:
+  client01:
+    label: "Client 1"
+    sources: [A, B]
+  client02:
+    label: "Client 2"
+    sources: [C]
+
 defaults:
   billionmail: "4.9.3"
   timezone: Europe/Paris
@@ -24,6 +38,7 @@ defaults:
 
 servers:
   - id: vps01
+    client: client01
     domain: exemple-01.tld
     ip: 203.0.113.10
     hostname: mail.exemple-01.tld          # HELO + PTR (le PTR doit pointer ici)
@@ -43,6 +58,7 @@ servers:
     notes: ""
 
   - id: vps02
+    client: client01
     domain: exemple-02.tld
     ip: 203.0.113.11
     hostname: mail.exemple-02.tld
@@ -55,6 +71,66 @@ servers:
     dns:
       spf: "v=spf1 ip4:203.0.113.11 -all"
       dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-02.tld"
+      dkim_selector: ""
+    ramp: ramp_6d
+    status: draft
+    started_at: null
+    notes: ""
+
+  - id: vps03
+    client: client01
+    domain: exemple-03.tld
+    ip: 203.0.113.12
+    hostname: mail.exemple-03.tld
+    ssh_host: 203.0.113.12
+    api:
+      base: https://mail.exemple-03.tld
+      safepath: /<safepath>
+      user: admin
+      password_env: BM_PASSWORD_VPS03
+    dns:
+      spf: "v=spf1 ip4:203.0.113.12 -all"
+      dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-03.tld"
+      dkim_selector: ""
+    ramp: ramp_6d
+    status: draft
+    started_at: null
+    notes: ""
+
+  - id: vps04
+    client: client02
+    domain: exemple-04.tld
+    ip: 203.0.113.13
+    hostname: mail.exemple-04.tld
+    ssh_host: 203.0.113.13
+    api:
+      base: https://mail.exemple-04.tld
+      safepath: /<safepath>
+      user: admin
+      password_env: BM_PASSWORD_VPS04
+    dns:
+      spf: "v=spf1 ip4:203.0.113.13 -all"
+      dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-04.tld"
+      dkim_selector: ""
+    ramp: ramp_6d
+    status: draft
+    started_at: null
+    notes: ""
+
+  - id: vps05
+    client: client02
+    domain: exemple-05.tld
+    ip: 203.0.113.14
+    hostname: mail.exemple-05.tld
+    ssh_host: 203.0.113.14
+    api:
+      base: https://mail.exemple-05.tld
+      safepath: /<safepath>
+      user: admin
+      password_env: BM_PASSWORD_VPS05
+    dns:
+      spf: "v=spf1 ip4:203.0.113.14 -all"
+      dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-05.tld"
       dkim_selector: ""
     ramp: ramp_6d
     status: draft

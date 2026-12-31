@@ -13,13 +13,14 @@ Ce script ne modifie pas le lot d'origine (`day_XX.csv` reste la référence et
 la source de `check_lot.py` / `stats_lot.py`) : il écrit des fichiers
 `batches/day_XX_pN.csv` **identiques ligne à ligne**, à importer dans
 BillionMail l'un après l'autre, répartis de `--start` à `--end`
-(par défaut 09:00 → 18:00, soit un envoi par heure pour 10 sous-lots).
+(par défaut 06:30 → 21:30 : la fenêtre de `ramp/ramp_6d.yaml`, 15 h, soit un
+sous-lot toutes les 20 min au maximum — `--parts` est donc borné à 45).
 L'heure imprimée est le « Send time » de la tâche à créer (champ « Send Time »
 de l'écran de tâche, `email_tasks.start_time` côté base) — la créer avec
 `threads` = 1 (Custom) : BillionMail envoie à threads × 20 msg/s.
 
 USAGE :
-    python3 split_batch.py day_08.csv                # 10 sous-lots, 09:00 -> 18:00
+    python3 split_batch.py day_08.csv                # 10 sous-lots, 06:30 -> 21:30
     python3 split_batch.py day_08.csv --parts 6      # 6 sous-lots
     python3 split_batch.py day_08.csv --size 50      # 50 adresses max par sous-lot
     python3 split_batch.py day_08.csv --start 09:00 --end 18:00
@@ -38,6 +39,12 @@ HERE = Path(__file__).resolve().parent
 OUTDIR = HERE / "batches"
 # En dessous, l'import manuel n'a plus de sens (et le rythme reste trop rapide).
 MIN_GAP_MIN = 20
+# Fenêtre d'envoi de la rampe 6 jours (ramp/ramp_6d.yaml : `window`) : 900 min,
+# soit au plus 45 sous-lots sans descendre sous MIN_GAP_MIN — la rampe écrit
+# `split.max_parts: 45` pour cette raison. Au-delà on refuse le découpage.
+DEFAULT_START = "06:30"
+DEFAULT_END = "21:30"
+MAX_PARTS = 45
 
 
 def hhmm_to_min(s: str) -> int:
@@ -103,6 +110,12 @@ def split(path: Path, parts: int | None, size: int | None,
         return 1
     counts = partition(n, parts, size)
     parts = len(counts)
+    if parts > MAX_PARTS:
+        print(f"⚠ {parts} sous-lots > {MAX_PARTS} : la fenêtre de la rampe "
+              f"({DEFAULT_START} → {DEFAULT_END}) ne laisse plus "
+              f"{MIN_GAP_MIN} min entre deux sous-lots — réduire --parts "
+              f"ou augmenter --size", file=sys.stderr)
+        return 2
 
     span = end - start
     if span <= 0:
@@ -151,10 +164,12 @@ def main() -> int:
                     help="nombre de sous-lots (défaut 10)")
     ap.add_argument("--size", type=int, default=None,
                     help="adresses max par sous-lot (borne --parts)")
-    ap.add_argument("--start", type=hhmm_to_min, default=hhmm_to_min("09:00"),
-                    help="première importation (HH:MM, défaut 09:00)")
-    ap.add_argument("--end", type=hhmm_to_min, default=hhmm_to_min("18:00"),
-                    help="dernière importation (HH:MM, défaut 18:00)")
+    ap.add_argument("--start", type=hhmm_to_min,
+                    default=hhmm_to_min(DEFAULT_START),
+                    help=f"première importation (HH:MM, défaut {DEFAULT_START})")
+    ap.add_argument("--end", type=hhmm_to_min,
+                    default=hhmm_to_min(DEFAULT_END),
+                    help=f"dernière importation (HH:MM, défaut {DEFAULT_END})")
     ap.add_argument("--clean", action="store_true",
                     help="efface batches/ avant d'écrire")
     a = ap.parse_args()

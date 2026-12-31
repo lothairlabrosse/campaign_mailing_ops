@@ -1,15 +1,22 @@
 # Chauffe 6 jours d'un VPS — 1 VPS = 1 domaine (BillionMail 4.9.3).
 #
 # Chiffres calés sur la campagne pilote (warm_ip) : 6 jours, ×2 par jour,
-# de 200 (J1) à 6 400 (J6). Gmail est plafonné à 10 % du volume du jour et
-# ouvert seulement après sonde RCPT, FAI_FR reste un canari. Ce fichier est la
-# SOURCE DE VÉRITÉ du générateur de plan (P1) et du contrôle du soir (P5).
+# de 200 (J1) à 6 400 (J6). Gmail est plafonné à 10 % du volume du jour,
+# FAI_FR reste un canari. Ce fichier est la SOURCE DE VÉRITÉ du générateur de
+# plan (P1) et du contrôle du soir (P5).
+#
+# Qualité des adresses : le nettoyage `email_cleaner clean` a DÉJÀ eu lieu — il
+# valide syntaxe + DNS/MX (MX, repli A/AAAA, null MX, SPF « -all »), écarte les
+# jetables et les comptes génériques. « VALID » veut donc dire « le domaine
+# accepte le courrier », PAS « la boîte existe ». Une sonde RCPT
+# (`lib/verify_rcpt.py`, à lancer sur le VPS) va plus loin mais reste
+# OPTIONNELLE : elle n'est pas un prérequis d'envoi (`probe_required: false`).
 #
 # Canaux :
 #   hors_google : Microsoft + Autres + Proton — le vivier du volume sain
-#   gmail       : Google — soumis à sonde, plafonné à 10 % du total du jour ET
-#                 réparti sur tous les sous-lots (cf. `split`) : une rafale
-#                 Gmail = classement du domaine (incident pilote)
+#   gmail       : Google — plafonné à 10 % du total du jour ET réparti sur tous
+#                 les sous-lots (cf. `split`) : une rafale Gmail = classement
+#                 du domaine (incident pilote)
 #   fai_fr      : canari — orange.fr / wanadoo.fr uniquement (free/sfr exclus)
 #   yahoo, apple: fermés (stand-by)
 #
@@ -27,7 +34,7 @@ channels:
     providers: [microsoft, autres, proton]
   gmail:
     providers: [google]
-    probe_required: true
+    probe_required: false         # sonde RCPT = option (le nettoyage MX a déjà eu lieu)
     max_share: 0.10               # <= 10 % du total du jour, sous-lot par sous-lot
   fai_fr:
     providers: [fai_fr]
@@ -50,8 +57,10 @@ growth:
 # Répartition dans la journée (P1/P4) : le lot du jour est tiré en ordre
 # STRATIFIÉ — les adresses Gmail sont placées à intervalles réguliers
 # (p_k = floor((k + 0,5) · N / G)) pour que TOUT bloc contigu de s lignes en
-# porte s · G / N (± 1). Conséquence : aucun sous-lot ne dépasse 10 % de
-# Gmail, et le flux arrive lissé de 06:30 à 21:30 au lieu d'une rafale.
+# porte s · G / N (± 1 adresse : sur un sous-lot de 33, 20 Gmail / 200 donnent
+# 4 Gmail = 12,1 %, jamais 6). Conséquence : aucun sous-lot ne dépasse 10 % de
+# Gmail + 1 adresse, et le flux arrive lissé de 06:30 à 21:30 au lieu d'une
+# rafale. `plan_6d.py` signale (stderr) un sous-lot au-dessus de cette limite.
 # 1 sous-lot ≈ 60 adresses ; 6 à 45 sous-lots/jour (fenêtre 900 min, au moins
 # 20 min entre deux sous-lots : c'est MIN_GAP_MIN de split_batch.py).
 # Les jours 5 et 6 sont au plafond de la fenêtre : 45 sous-lots de 72 (J5) et
@@ -73,25 +82,41 @@ days:
 # Σ par VPS : 12 600 = 11 190 hors Google + 1 260 Gmail + 150 FAI_FR
 # × 5 VPS   : 63 000 = 55 950            + 6 300       + 750
 #
-# Stock (dédoublonné, MX ok) :
-#   liste_mail_campagne + complement_meilleurassurance (31/12, 202 465 lignes)
-#       41 619 hors Google · 49 562 Gmail · 31 980 FAI_FR canari
-#   deuxieme_complement_SFR.txt (115 500 lignes, 53 champs tabulés,
-#       113 649 e-mails valides → 112 721 distincts → 112 282 nouveaux)
-#       31 310 hors Google · 46 067 Gmail · 6 514 FAI_FR canari
-#       (+ 18 017 free/sfr → EXCLUS du canari ; 8 401 yahoo → fermé)
+# Stock PAR CLIENT (pool.csv du 31/12 : dédoublonné, MX confirmé par
+# email_cleaner, jetables et comptes génériques retirés) — 1 client = ses
+# listes, jamais partagées : une adresse vue par deux clients reste au premier
+# (439 adresses de la liste C sont déjà couvertes par A∪B).
+#   CLIENT 1 — vps01..vps03 — liste_mail_campagne + complement_meilleurassurance
+#       153 672 adresses : 123 798 envoyables (42 309 hors Google · 49 522
+#       Gmail · 31 967 FAI_FR canari) + 29 874 exclus (20 044 free/sfr,
+#       9 017 yahoo, 813 apple)
+#       besoin 3 VPS : 33 570 hors Google → 79 % du stock ; 3 780 Gmail (7,6 %)
+#       et 450 FAI_FR (1,4 %) : les quotas sont tenus
+#   CLIENT 2 — vps04..vps05 — deuxieme_complement_SFR.txt
+#       111 590 adresses : 81 028 envoyables (28 527 hors Google · 45 999
+#       Gmail · 6 502 FAI_FR canari) + 30 562 exclus (20 399 free/sfr,
+#       8 394 yahoo, 1 769 apple)
+#       besoin 2 VPS : 22 380 hors Google → 78 % du stock ; 2 520 Gmail (5,5 %)
+#       et 300 FAI_FR (4,6 %) : les quotas sont tenus
 #   ───────────────────────────────────────────────────────────────────
-#       ≈ 72 929 hors Google · ≈ 95 629 Gmail · ≈ 38 494 FAI_FR canari
-# → le J6 à 6 400 tient : 55 950 / 72 929 = 77 % du stock hors Google.
-#   Le facteur limitant n'est plus le stock mais la qualité : listes de
-#   3 à 6 ans → sonde RCPT obligatoire avant J5 (cf. `gates.probe`).
+#       265 262 adresses → 204 826 envoyables : 70 836 hors Google ·
+#       95 521 Gmail · 38 469 FAI_FR canari ; 60 436 exclus
+# → les deux rampes tiennent au J6, client par client. Le facteur limitant
+#   n'est plus le stock mais la QUALITÉ : listes de 3 à 6 ans, dont le seul
+#   filtre est le nettoyage MX (pas de RCPT). Les gates du soir restent le
+#   garde-fou ; une sonde RCPT avant J5 reste possible mais n'est pas exigée.
 totals:
   total: 12600
   hors_google: 11190
   gmail: 1260
   fai_fr: 150
 
-# Seuils d'arrêt, évalués chaque matin sur les relevés (stats_lot.py).
+# Seuils d'arrêt. Ils sont lus par lib/gate_evening.py, qui confronte le lot du
+# jour au maillog rapatrié (fetch_bounces.sh) et rend un verdict PAR CANAL :
+#   ok · no_growth · freeze · stop   (n/a si le canal a < min_sample envois)
+# `--commit` l'écrit dans state/gates.json ; plan_6d.py le relit pour le jour
+# SUIVANT : canal freeze/stop retiré du lot, no_growth plafonné au volume de la
+# veille, et Gmail re-plafonné à max_share du nouveau total.
 gates:
   min_sample: 50                  # un taux n'est évalué qu'au-delà de 50 envois dans le canal
   hard_rate_freeze: 0.02          # hard/jour > 2 %  -> gel du canal
@@ -100,6 +125,6 @@ gates:
   block_policy: stop              # un seul 5.7.1     -> coupure + sonde J+7
   soft_4xx: never_purge           # un 4.x n'est jamais un rebond
   dnsbl: any_list_blocks_server   # 1 seule liste noire -> gel du serveur
-  probe:
+  probe:                          # OPTION : seuils si une sonde RCPT est lancée
     min_ok_rate: 0.90             # sonde RCPT : >= 90 % de boîtes vivantes
     sample: 50

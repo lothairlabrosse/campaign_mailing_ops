@@ -482,11 +482,13 @@ def parse_args():
     ap.add_argument("--size", type=int, default=None,
                     help="adresses max par sous-lot")
     ap.add_argument("--start", type=split_batch.hhmm_to_min,
-                    default=split_batch.hhmm_to_min("09:00"),
-                    help="premier envoi (HH:MM, défaut 09:00)")
+                    default=split_batch.hhmm_to_min(split_batch.DEFAULT_START),
+                    help="premier envoi (HH:MM, défaut "
+                         f"{split_batch.DEFAULT_START})")
     ap.add_argument("--end", type=split_batch.hhmm_to_min,
-                    default=split_batch.hhmm_to_min("18:00"),
-                    help="borne du dernier créneau (HH:MM, défaut 18:00)")
+                    default=split_batch.hhmm_to_min(split_batch.DEFAULT_END),
+                    help="borne du dernier créneau (HH:MM, défaut "
+                         f"{split_batch.DEFAULT_END})")
     ap.add_argument("--date", type=ymd, default=None,
                     help="jour d'envoi AAAA-MM-JJ (défaut : demain)")
     ap.add_argument("--tz", default=DEFAULT_TZ,

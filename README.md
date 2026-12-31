@@ -16,16 +16,20 @@ mot de passe, pas d'IP réelle) : l'inventaire réel reste sur le poste
 | `inventory/servers.local.yaml` | inventaire réel — **gitignoré** (`cp` du gabarit) |
 | `ramp/ramp_6d.yaml` | gabarit de chauffe 6 jours : plafonds par canal et par jour |
 | `shared/pool/` | registre de réservation des contacts (1 contact → 1 seul serveur) |
+| `lots/` | lots du jour par VPS (`lots/<vps>_j<N>.csv`) — **gitignoré** |
+| `state/gates.json` | verdicts du contrôle du soir (`lib/gate_evening.py`), relus par `plan_6d.py` au jour suivant — **gitignoré** |
 | `lib/` | copie de la machinerie éprouvée sur le pilote (`warm_ip`) — voir `lib/PROVENANCE.md` |
 
 ## Règles d'or (héritées de l'incident pilote)
 
 1. **Jamais plus de ×2 d'un jour sur l'autre** (total envoyé par serveur). Une
    rafale (691 mails en 43 s) a suffi à faire classer le domaine.
-2. **Gmail s'ouvre sur une sonde RCPT propre**, jamais d'office, et reste
-   plafonné à **10 % du total du jour**, réparti sur tous les sous-lots
-   (ordre stratifié : chaque sous-lot porte ≈ 10 % de Gmail, jamais un
-   sous-lot « tout Gmail » — une rafale a suffi à faire classer le domaine).
+2. **Gmail est plafonné à 10 % du total du jour**, réparti sur tous les
+   sous-lots (ordre stratifié : chaque sous-lot porte ≈ 10 % de Gmail, jamais
+   un sous-lot « tout Gmail » — une rafale a suffi à faire classer le domaine).
+   La sonde RCPT n'est **pas** un prérequis : les adresses sortent du nettoyage
+   syntaxe + MX de `email_cleaner` (`VALID` = domaine joignable, pas boîte
+   existante) ; `lib/verify_rcpt.py` reste disponible, en option.
 3. **Yahoo et Apple : 0.** Yahoo ≈ 10 % de hard ; Apple : 13/13 en
    `554 5.7.1 [HM08]`. Stand-by jusqu'à nouvel ordre.
 4. **FAI_FR = canari** : `orange.fr` / `wanadoo.fr` seulement (free/sfr exclus,
@@ -65,14 +69,127 @@ Fenêtre d'envoi 06:30 → 21:30 (15 h) ⇒ **45 sous-lots au maximum** par jour
 par VPS (plancher de 20 min entre deux sous-lots). J5 et J6 sont au plafond :
 45 sous-lots de 72 (J5) et 143 (J6) adresses.
 
-Stock après les trois listes (dédoublonné, MX ok) : **72 929 hors Google**
-(41 619 + 31 310 de `deuxieme_complement_SFR.txt`), 95 629 Gmail, 38 494
-FAI_FR canari. La rampe pleine consomme 55 950 hors Google, soit 77 % du
-stock — **le jour 6 à 6 400 tient**. Le facteur limitant n'est donc plus le
-stock mais **la qualité** (listes de 3 à 6 ans, consentement non tracé pour
-75 % de la liste A) : sonde RCPT avant le J5 et gates automatiques obligatoires. Le jour 5
+## Deux clients, deux lots d'adresses
+
+Les 5 VPS servent **2 clients** ; une adresse ne franchit jamais la frontière
+entre les deux (1 contact → 1 seul serveur, et ici 1 seul client). Le champ
+`client` de l'inventaire porte l'affectation :
+
+| Client | VPS | Listes | Envoyables | hors Google | Gmail | FAI_FR canari | Besoin hors Google |
+|---|---|---|---:|---:|---:|---:|---:|
+| `client01` | vps01–vps03 | `liste_mail_campagne.csv` + `complement_liste_chauffe_meilleurassurance.csv` | 123 798 | 42 309 | 49 522 | 31 967 | 33 570 → **79 %** |
+| `client02` | vps04–vps05 | `deuxieme_complement_SFR.txt` | 81 028 | 28 527 | 45 999 | 6 502 | 22 380 → **78 %** |
+
+Chiffres du 31/12, lus dans `shared/pool/pool.csv` (265 262 adresses) :
+dédoublonné, MX confirmé par `email_cleaner`, jetables et comptes génériques
+retirés. Canaux : `hors Google` = Microsoft + Autres + Proton, `Gmail` =
+google, `FAI_FR` = orange.fr + wanadoo.fr. Restent **60 436 adresses
+exclues** de l'envoi (40 443 free/sfr & autres FAI, 17 411 yahoo, 2 582 apple).
+**439 adresses** de `deuxieme_complement_SFR.txt` figuraient déjà dans les
+listes du client 1 : elles lui restent acquises. La liste A seule ne couvrait
+pas les 3 VPS du client 1 — le complément
+`complement_liste_chauffe_meilleurassurance.csv` (opt-in daté) comble le
+manque. Les quotas Gmail (10 %) et FAI_FR (30/j) sont tenus avec une marge
+confortable : 7,6 % / 1,4 % côté client 1, 5,5 % / 4,6 % côté client 2.
+
+Le facteur limitant n'est donc plus le stock mais **la qualité** (listes de 3 à
+6 ans, consentement non tracé pour 75 % de la liste A). Le seul filtre déjà
+passé est le nettoyage syntaxe + MX de `email_cleaner` : il garantit que le
+domaine accepte le courrier, pas que la boîte existe. D'où les **gates
+automatiques du soir** (livrées en P5, ci-dessous) : sans elles, le jour 5
 (2 850 hors Google par VPS) dépasse déjà le maximum prévu sur le pilote
-(2 600/j) : **gates obligatoires** avant de le programmer.
+(2 600/j). Une sonde RCPT avant J5 reste possible mais n'est pas exigée.
+
+## P1 — le pool et le lot du jour
+
+`shared/pool/pool.csv` est reconstruit par `shared/pool/build_pool.py` à partir
+des trois sources nettoyées (détail dans `shared/pool/README.md`). Le lot du
+jour de chaque VPS sort de `lib/plan_6d.py`, qui lit **toutes** ses valeurs dans
+`ramp/ramp_6d.yaml` (YAML lu par `lib/simple_yaml.py` : ni PyYAML sur le poste
+ni dans le venv, donc aucune dépendance à installer).
+
+```bash
+# simulation (rien n'est écrit) : ce que vps01 enverrait au jour 3
+python3 lib/plan_6d.py vps01 3
+
+# écriture du lot + réservation dans shared/pool/claims.csv
+python3 lib/plan_6d.py vps01 3 --commit
+
+# réécriture d'un lot déjà généré (remplace ses réclamations)
+python3 lib/plan_6d.py vps01 3 --commit --force
+
+# découpage en sous-lots échelonnés 06:30 → 21:30, puis import BillionMail
+python3 lib/split_batch.py lots/vps01_j3.csv --parts 14
+```
+
+Ce que le générateur garantit :
+
+- **jamais deux fois la même adresse** : `shared/pool/claims.csv`
+  (`claimed_at,server_id,day,email,provider,source`) fait foi ; une adresse
+  réclamée ne ressort ni un autre jour ni sur un autre VPS ;
+- **le bon vivier** : uniquement les adresses du `client` du serveur,
+  `exclusion != 1`, dans le canal demandé (hors Google = Microsoft + Autres +
+  Proton, Gmail = google, FAI_FR = orange.fr / wanadoo.fr) ;
+- **ordre stratifié** : les adresses Gmail sont placées toutes les N/G lignes
+  (`p_i = floor((i + 0,5) · n / k)`), donc aucun sous-lot contigu ne dépasse la
+  part du jour — mesuré sur le J6 (45 sous-lots de 142) : 15/142 = **10,6 %** au
+  pire, 10,00 % en moyenne ;
+- **format BillionMail** : `email,active,attributes` (UTF-8 sans BOM, `active=1`,
+  `provider` au libellé du pilote — `Google`, `Microsoft`, `Proton`, `Autres`,
+  `FAI_FR`, jamais le canal de la rampe — et aucune valeur vide dans le JSON :
+  `parseJSONAttributes()` remplace `""` par `"` avant `json.Unmarshal`) ;
+  `split_batch.py` et `schedule_day.py` attendent ces trois colonnes ;
+- **code retour 2** si la rampe est incohérente, si le lot existe déjà sans
+  `--force`, ou si `--parts` dépasse 45 (la fenêtre 06:30 → 21:30 ne laisse plus
+  20 min entre deux sous-lots).
+
+Répétition à blanc des 30 lots (5 VPS × 6 jours) : **63 000** adresses, 0
+doublon, aucun avertissement de plafond Gmail ni de stock. Consommation du stock
+après le J6 :
+
+| Client | hors Google | Gmail | FAI_FR canari |
+|---|---|---|---|
+| `client01` | 33 570 / 42 309 (**79 %**, reste 8 739) | 3 780 / 49 522 (8 %) | 450 / 31 967 (1 %) |
+| `client02` | 22 380 / 28 527 (**78 %**, reste 6 147) | 2 520 / 45 999 (5 %) | 300 / 6 502 (5 %) |
+
+## P5 — le contrôle du soir et le gel automatique
+
+Chaque soir, le maillog du VPS est rapatrié, puis confronté au lot du jour par
+`lib/gate_evening.py` : un verdict **par canal**, avec les seuls seuils de
+`gates:` (aucun chiffre en dur).
+
+```bash
+# un maillog par VPS (chemin relatif à lib/, que fetch_bounces.sh crée au besoin)
+./lib/fetch_bounces.sh root@<ip> maillogs/vps01.txt
+python3 lib/gate_evening.py vps01 3                    # simulation
+python3 lib/gate_evening.py vps01 3 --commit           # → state/gates.json
+python3 lib/gate_evening.py vps01 3 --complaints 2 --dnsbl clean
+python3 lib/plan_6d.py vps01 4                         # le verdict pilote J+1
+```
+
+| Verdict | Déclencheur (`gates:`) | Effet sur le lot du lendemain |
+|---|---|---|
+| `stop` | un seul DSN `5.7.1`, ou hard > 5 %, ou plaintes > 0,1 % | canal retiré du lot |
+| `freeze` | hard > 2 %, ou serveur sur une liste noire (`--dnsbl listed`) | canal retiré du lot |
+| `no_growth` | un DSN `4.7.28` (rate-limit) | volume plafonné à celui de la veille |
+| `ok` / `n/a` | aucun signal, ou moins de 50 envois dans le canal | la rampe s'applique |
+
+Ce que le contrôle garantit :
+
+- **le taux ne compte que ce qui prouve quelque chose** : un `4.x` (deferred,
+  quota) n'est jamais un rebond, un `5.7.x` est classé `policy` (il accuse
+  l'IP expéditrice, pas la boîte) ; seul le `hard` (5.1.x, « user unknown »)
+  fait le taux, divisé par le volume du canal dans le lot ;
+- **les 5.7.1 passent avant `min_sample`** : sur un canal à 30 envois (le
+  canari FAI_FR), un seul blocage suffit à le couper ;
+- **Gmail reste plafonné** : si un canal est réduit, le total du jour baisse et
+  Gmail est re-plafonné à 10 % du nouveau total (sinon 160 sur 880 = 18 % — la
+  rafale qui a fait classer le domaine du pilote) ;
+- **J+1 seulement** : l'état d'un jour J ne pilote jamais le jour J (sinon le
+  lot se jugerait lui-même) ; un état illisible est ignoré, la rampe reprend
+  ses droits ; tous les canaux gelés → **code retour 3**, rien n'est généré ;
+- **rien d'automatique côté réseaux** : `--dnsbl` et `--complaints` sont des
+  entrées manuelles (le script n'interroge ni liste noire ni boîte de plaintes).
 
 ## Nettoyage des listes (autre dépôt)
 
@@ -94,12 +211,12 @@ résumé.
 | Lot | Contenu | État |
 |---|---|---|
 | P0a | CLI `python -m email_cleaner clean` (dépôt `email_validator`) | livré |
-| P0b | ce socle : arborescence, `lib/`, inventaire, rampe, pool | en cours |
-| P1 | pool + générateur du plan 6 jours (paramétré par serveur) | à venir |
+| P0b | ce socle : arborescence, `lib/`, inventaire, rampe, pool | livré |
+| P1 | pool (265 262 adresses) + générateur du plan 6 jours (`lib/plan_6d.py`) | livré |
 | P2 | provisioning + preflight des 5 VPS | à venir |
 | P3 | stats multi-serveurs + % hard par canal | à venir |
 | P4 | `schedule_day.py --server` (API BillionMail par serveur) | à venir |
-| P5 | supervision et gel automatique | à venir |
+| P5 | contrôle du soir par canal + gel automatique (`lib/gate_evening.py`, `state/gates.json`) | livré |
 
 ## Sécurité
 
@@ -107,5 +224,5 @@ résumé.
 - `inventory/servers.local.yaml` : jamais commité ; mots de passe
   **jamais** dans un fichier du dépôt → variables `BM_PASSWORD_<ID>` ou
   Keychain macOS.
-- Les listes et les lots (`*.csv`, `batches/`) sont des données personnelles :
+- Les listes et les lots (`*.csv`, `lots/`, `batches/`) sont des données personnelles :
   gitignorés, ils ne quittent pas le poste.

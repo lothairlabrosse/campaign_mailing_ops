@@ -14,6 +14,7 @@ cp inventory/servers.sample.yaml inventory/servers.local.yaml
 | Champ | Rôle |
 |---|---|
 | `id` | clé courte (`vps01` … `vps10`) : préfixe des fichiers de lot et des tâches |
+| `client` | client servi (`client01`, `client02`) — cf. bloc `clients` ci-dessous |
 | `domain` | domaine d'envoi (1 par VPS) |
 | `ip` | IPv4 d'envoi (SPF, PTR, DNSBL) |
 | `hostname` | nom hébergeant le SMTP : `HELO` **et** `PTR` doivent pointer dessus |
@@ -26,6 +27,27 @@ cp inventory/servers.sample.yaml inventory/servers.local.yaml
 | `dns.dkim_selector` | sélecteur DKIM relevé à l'installation (P2) |
 | `ramp` | nom de la rampe dans `ramp/` (défaut `ramp_6d`) |
 | `started_at` | date ISO du jour 1 de la rampe (fixée au démarrage réel) |
+
+## Clients et listes
+
+Le bloc `clients` dit **quelles listes alimentent quels VPS** ; le champ
+`client` de chaque serveur dit à qui il appartient. Une adresse ne franchit
+jamais la frontière entre deux clients.
+
+```yaml
+clients:
+  client01:
+    label: "Client 1"
+    sources: [A, B]        # liste_mail_campagne + complement_meilleurassurance
+  client02:
+    label: "Client 2"
+    sources: [C]           # deuxieme_complement_SFR.txt
+```
+
+Les identifiants `A`, `B`, `C` sont ceux de `shared/pool/prepare_sources.py`
+(qui écrit `shared/pool/sources/<id>_norm.csv`). Le nombre de VPS par client se
+déduit des serveurs : 3 pour `client01` (vps01–vps03), 2 pour `client02`
+(vps04–vps05) — voir le README, « Deux clients, deux lots d'adresses ».
 
 ## Statuts
 

@@ -10,10 +10,17 @@ secrets*.yaml
 # (ex. deuxieme_complement_SFR.txt, tabulé et sans extension .csv) — jamais
 # versionnées, même en cas d'erreur de commande.
 shared/pool/data_mail_adress/
+# Intermédiaires du pool (normalisés, nettoyés) : mêmes données personnelles.
+# Déjà couverts par `*.csv` ; listé ici pour que la règle reste lisible.
+shared/pool/sources/
 
 # Artefacts de campagne
+lots/
 batches/
 backup_*/
+# Verdicts du contrôle du soir (gate_evening.py) et maillogs par VPS
+state/
+lib/maillogs/
 *.log
 maillog*.txt
 rcpt_summary.txt
@@ -24,3 +31,4 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+.idea/
