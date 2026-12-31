@@ -14,7 +14,7 @@ defaults:
   ssh_user: root
   ssh_port: 22
   smtp_port: 25
-  ramp: ramp_7d
+  ramp: ramp_6d
   # Bridage Postfix de référence (README, règle 7) : ~10 msg/min par domaine
   # de destination. Ne pas relâcher sans mesure sur check_pacing.sh.
   postfix:
@@ -37,7 +37,7 @@ servers:
       spf: "v=spf1 ip4:203.0.113.10 -all"
       dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-01.tld"
       dkim_selector: ""                    # relevé au preflight (P2)
-    ramp: ramp_7d
+    ramp: ramp_6d
     status: draft                          # draft|preflight|warming|active|held
     started_at: null                       # date ISO du jour 1 de la rampe
     notes: ""
@@ -56,7 +56,7 @@ servers:
       spf: "v=spf1 ip4:203.0.113.11 -all"
       dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@exemple-02.tld"
       dkim_selector: ""
-    ramp: ramp_7d
+    ramp: ramp_6d
     status: draft
     started_at: null
     notes: ""

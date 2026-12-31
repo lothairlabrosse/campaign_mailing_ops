@@ -24,7 +24,7 @@ cp inventory/servers.sample.yaml inventory/servers.local.yaml
 | `api.password_env` | **nom** de la variable d'environnement du mot de passe |
 | `dns.spf`, `dns.dmarc` | enregistrements attendus (contrôlés au preflight, P2) |
 | `dns.dkim_selector` | sélecteur DKIM relevé à l'installation (P2) |
-| `ramp` | nom de la rampe dans `ramp/` (défaut `ramp_7d`) |
+| `ramp` | nom de la rampe dans `ramp/` (défaut `ramp_6d`) |
 | `started_at` | date ISO du jour 1 de la rampe (fixée au démarrage réel) |
 
 ## Statuts
@@ -33,7 +33,7 @@ cp inventory/servers.sample.yaml inventory/servers.local.yaml
 |---|---|
 | `draft` | déclaré, pas encore installé |
 | `preflight` | installé, en cours de contrôles (DNS, rDNS, Postfix, sonde) |
-| `warming` | rampe 7 jours en cours |
+| `warming` | rampe 6 jours en cours |
 | `active` | envoi de croisière (post-rampe) |
 | `held` | gelé : gate déclenchée, ne reçoit plus de lot |
 

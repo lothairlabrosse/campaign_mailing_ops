@@ -6,6 +6,10 @@ secrets*.yaml
 # Données personnelles (listes, lots, journaux, rebonds) — jamais versionnées
 *.csv
 !**/*.sample.csv
+# Listes brutes du pool : nom, adresse, téléphone, date de naissance, IBAN
+# (ex. deuxieme_complement_SFR.txt, tabulé et sans extension .csv) — jamais
+# versionnées, même en cas d'erreur de commande.
+shared/pool/data_mail_adress/
 
 # Artefacts de campagne
 batches/
