@@ -46,8 +46,13 @@ clients:
 
 Les identifiants `A`, `B`, `C` sont ceux de `shared/pool/prepare_sources.py`
 (qui écrit `shared/pool/sources/<id>_norm.csv`). Le nombre de VPS par client se
-déduit des serveurs : 3 pour `client01` (vps01–vps03), 2 pour `client02`
-(vps04–vps05) — voir le README, « Deux clients, deux lots d'adresses ».
+déduit des serveurs : 3 pour `client01` (vps03–vps05), 2 pour `client02`
+(vps01–vps02) — voir le README, « Deux clients, deux lots d'adresses ».
+
+L'affectation suit les listes, pas les numéros : `client02` n'a que la liste
+`C` (SFR) et 2 VPS, `client01` a `A + B` et 3 VPS. Chaque VPS ne tire que dans
+le pool de son client (`plan_6d.py`) : un `client` erroné dans
+`servers.local.yaml` enverrait la mauvaise liste.
 
 ## Statuts
 
@@ -58,6 +63,16 @@ déduit des serveurs : 3 pour `client01` (vps01–vps03), 2 pour `client02`
 | `warming` | rampe 6 jours en cours |
 | `active` | envoi de croisière (post-rampe) |
 | `held` | gelé : gate déclenchée, ne reçoit plus de lot |
+
+## Contrôle
+
+Après avoir rempli un bloc, passer `python3 lib/check_inventory.py` (ou
+`--server vps01`) : il refuse un champ vide ou resté au gabarit
+(`/<safepath>`), une IPv4 invalide, un `hostname` hors du domaine, un `api.base`
+non https, un `spf` sans `ip4:<ip>`, une `ramp` ou un `status` inconnus, un
+`started_at` non ISO ; il avertit sur un `dkim_selector` vide ou un
+`dmarc` sans `rua=mailto:`. Il termine par le stock hors Google du client
+(`nb_vps × rampe`) face à `shared/pool/pool.csv`. **Aucun accès réseau.**
 
 ## Secrets
 

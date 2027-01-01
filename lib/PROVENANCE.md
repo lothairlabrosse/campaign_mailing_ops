@@ -44,8 +44,10 @@ des données de campagne réelles).
 | `gate_evening.py` | contrôle du soir (P5) : taux hard / policy par canal (lot du jour × maillog × `analyze_bounces.classify`), seuils lus dans `gates:` de la rampe, `--commit` → `state/gates.json` |
 | `stats_all.py` | stats multi-serveurs (P3) : relit `state/gates.json` (compteurs historisés par `gate_evening.py --commit`) et classe les canaux par % hard ; sortie texte, aucun réseau |
 | `simple_yaml.py` | lecteur du sous-ensemble YAML utilisé par la rampe et l'inventaire — **aucune dépendance** (PyYAML n'est ni sur le poste ni dans le venv) ; lève sur les ancres, le multi-lignes et `|`/`>` plutôt que de mal lire |
+| `check_inventory.py` | contrôle de l'inventaire (P2, hors réseau) : champs vides ou restés au gabarit, cohérences internes (ip/hostname/spf/dmarc/ramp/status/started_at), stock hors Google du client face à `nb_vps × rampe` — rien n'est contacté |
 | `test_schedule_day.py` | tests de `schedule_day.py --server` (P4) : inventaire temporaire, sous-lots dans `/tmp`, aucun panneau contacté — `python3 lib/test_schedule_day.py` |
 | `test_gate_evening.py` | tests de `gate_evening.py`, du bouclage vers `plan_6d.py` et de `stats_all.py` : pool synthétique et inventaire d'exemple dans `/tmp`, le dépôt n'est jamais touché — `python3 lib/test_gate_evening.py` |
+| `test_check_inventory.py` | tests de `check_inventory.py` : inventaire de test et pool synthétique dans `/tmp` — `python3 lib/test_check_inventory.py` |
 
 ## Écarts par rapport au pilote
 

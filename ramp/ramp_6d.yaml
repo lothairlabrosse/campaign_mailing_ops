@@ -86,13 +86,13 @@ days:
 # email_cleaner, jetables et comptes génériques retirés) — 1 client = ses
 # listes, jamais partagées : une adresse vue par deux clients reste au premier
 # (439 adresses de la liste C sont déjà couvertes par A∪B).
-#   CLIENT 1 — vps01..vps03 — liste_mail_campagne + complement_meilleurassurance
+#   CLIENT 1 — vps03..vps05 — liste_mail_campagne + complement_meilleurassurance
 #       153 672 adresses : 123 798 envoyables (42 309 hors Google · 49 522
 #       Gmail · 31 967 FAI_FR canari) + 29 874 exclus (20 044 free/sfr,
 #       9 017 yahoo, 813 apple)
 #       besoin 3 VPS : 33 570 hors Google → 79 % du stock ; 3 780 Gmail (7,6 %)
 #       et 450 FAI_FR (1,4 %) : les quotas sont tenus
-#   CLIENT 2 — vps04..vps05 — deuxieme_complement_SFR.txt
+#   CLIENT 2 — vps01..vps02 — deuxieme_complement_SFR.txt
 #       111 590 adresses : 81 028 envoyables (28 527 hors Google · 45 999
 #       Gmail · 6 502 FAI_FR canari) + 30 562 exclus (20 399 free/sfr,
 #       8 394 yahoo, 1 769 apple)

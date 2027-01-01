@@ -3,10 +3,12 @@
 
 Lancement :  python3 lib/test_gate_evening.py   (aucun droit, aucun réseau)
 
-Le pool est synthétique et l'inventaire reste `servers.sample.yaml` : le test
-ne lit ni `shared/pool/pool.csv` ni `inventory/servers.local.yaml`, et
-n'écrit jamais dans le dépôt (`lots/`, `state/`, `claims.csv` sont redirigés
-vers un dossier temporaire, supprimé à la fin).
+Le pool est synthétique et l'inventaire est un fichier temporaire (`vps01`
+sert `client01`) : le test ne lit ni `shared/pool/pool.csv` ni
+`inventory/servers.local.yaml`, et n'écrit jamais dans le dépôt (`lots/`,
+`state/`, `claims.csv` sont redirigés vers un dossier temporaire, supprimé à
+la fin). L'inventaire n'est pas pris dans `servers.sample.yaml` : le gabarit
+peut changer d'affectation (quel client a `vps01`) sans casser ce test.
 
 Couvre :
   1. seuils lus dans `gates:` : hard > 2 % -> freeze, > 5 % -> stop
@@ -42,6 +44,16 @@ RAMP_GATES = simple_yaml.load(RAMP)["gates"]
 # Volumes du pool synthétique par `channel` (pool.csv), client01.
 POOL_MIX = {"microsoft": 1800, "autres": 400, "proton": 400, "google": 1500,
             "fai_fr": 800}
+
+# Inventaire de test : `vps01` sert `client01`, comme le pool synthétique.
+# (Le gabarit versionné affecte vps01 à client02 — ne pas en dépendre.)
+INVENTAIRE_TEST = """\
+version: 1
+servers:
+  - id: vps01
+    client: client01
+    domain: exemple-test.tld
+"""
 
 
 def build_pool(path: Path) -> None:
@@ -132,7 +144,8 @@ def main() -> int:
     plan_6d.CLAIMS = tmp / "claims.csv"
     plan_6d.STATE = tmp / "state" / "gates.json"
     plan_6d.POOL = tmp / "pool.csv"
-    plan_6d.INVENTORY = tmp / "absent.yaml"      # force servers.sample.yaml
+    plan_6d.INVENTORY = tmp / "servers.local.yaml"
+    plan_6d.INVENTORY.write_text(INVENTAIRE_TEST, encoding="utf-8")
     ge.LOTS = plan_6d.LOTS
     ge.STATE = plan_6d.STATE
     build_pool(plan_6d.POOL)

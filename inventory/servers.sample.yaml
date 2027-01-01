@@ -14,6 +14,11 @@ version: 1
 #   A liste_mail_campagne.csv · B complement_liste_chauffe_meilleurassurance.csv
 #   C deuxieme_complement_SFR.txt
 # `servers` n'est pas répété ici : il se déduit du champ `client` de chaque VPS.
+#
+# Affectation retenue : client02 (liste C, SFR) → vps01–vps02 (2 VPS) ;
+# client01 (A + B) → vps03–vps05 (3 VPS). C'est le nombre de VPS de chacun, et
+# le stock suit : 2 VPS = 22 380 hors Google pour 28 527 disponibles (78 %),
+# 3 VPS = 33 570 pour 42 309 (79 %).
 clients:
   client01:
     label: "Client 1"
@@ -38,7 +43,7 @@ defaults:
 
 servers:
   - id: vps01
-    client: client01
+    client: client02
     domain: exemple-01.tld
     ip: 203.0.113.10
     hostname: mail.exemple-01.tld          # HELO + PTR (le PTR doit pointer ici)
@@ -58,7 +63,7 @@ servers:
     notes: ""
 
   - id: vps02
-    client: client01
+    client: client02
     domain: exemple-02.tld
     ip: 203.0.113.11
     hostname: mail.exemple-02.tld
@@ -98,7 +103,7 @@ servers:
     notes: ""
 
   - id: vps04
-    client: client02
+    client: client01
     domain: exemple-04.tld
     ip: 203.0.113.13
     hostname: mail.exemple-04.tld
@@ -118,7 +123,7 @@ servers:
     notes: ""
 
   - id: vps05
-    client: client02
+    client: client01
     domain: exemple-05.tld
     ip: 203.0.113.14
     hostname: mail.exemple-05.tld

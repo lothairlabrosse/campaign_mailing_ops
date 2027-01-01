@@ -77,8 +77,8 @@ entre les deux (1 contact → 1 seul serveur, et ici 1 seul client). Le champ
 
 | Client | VPS | Listes | Envoyables | hors Google | Gmail | FAI_FR canari | Besoin hors Google |
 |---|---|---|---:|---:|---:|---:|---:|
-| `client01` | vps01–vps03 | `liste_mail_campagne.csv` + `complement_liste_chauffe_meilleurassurance.csv` | 123 798 | 42 309 | 49 522 | 31 967 | 33 570 → **79 %** |
-| `client02` | vps04–vps05 | `deuxieme_complement_SFR.txt` | 81 028 | 28 527 | 45 999 | 6 502 | 22 380 → **78 %** |
+| `client01` | vps03–vps05 | `liste_mail_campagne.csv` + `complement_liste_chauffe_meilleurassurance.csv` | 123 798 | 42 309 | 49 522 | 31 967 | 33 570 → **79 %** |
+| `client02` | vps01–vps02 | `deuxieme_complement_SFR.txt` | 81 028 | 28 527 | 45 999 | 6 502 | 22 380 → **78 %** |
 
 Chiffres du 31/12, lus dans `shared/pool/pool.csv` (265 262 adresses) :
 dédoublonné, MX confirmé par `email_cleaner`, jetables et comptes génériques
@@ -242,6 +242,34 @@ historisé » plutôt que des zéros trompeurs. Même convention que le contrôl
 soir — % hard = hard (5.1.x) / volume du canal ; les 4.x et les 5.7.x sont
 comptés à part (`deferred`, `policy`).
 
+## P2 — l'inventaire et son contrôle (hors réseau)
+
+Chaque VPS installé (BillionMail + DNS) se déclare dans
+`inventory/servers.local.yaml`, un bloc par serveur — les champs sont décrits
+dans `inventory/README.md` (`id`, `client`, `domain`, `ip`, `hostname`,
+`ssh_host`, `api.*`, `dns.*`, `ramp`, `status`, `started_at`). Le mot de passe
+n'y est **jamais** : `api.password_env` donne le nom de la variable
+(`export BM_PASSWORD_VPS01=…`, ou Keychain macOS). Le journal Postfix, lui, se
+dépose dans `lib/maillogs/<id>.txt` (`./lib/fetch_bounces.sh root@<ip>
+maillogs/vps01.txt`) : c'est ce que lit le contrôle du soir.
+
+```bash
+python3 lib/check_inventory.py                 # tout l'inventaire
+python3 lib/check_inventory.py --server vps01  # un seul VPS
+python3 lib/test_check_inventory.py            # vérification (inventaire de test)
+```
+
+Ce que le contrôle refuse (code retour 1, rien n'est contacté — ni SSH, ni
+panneau, ni DNS) : champ vide ou resté au gabarit (`/<safepath>`), IPv4
+invalide, `hostname` hors du domaine, `api.base` non https, `ramp` inconnue,
+`status` inconnu, `started_at` non ISO, `warming` sans date de jour 1, `spf`
+sans `ip4:<ip>`. Il avertit (sans bloquer) sur un `spf` qui ne finit pas par
+`-all`, un `dmarc` sans `rua=mailto:`, un `dkim_selector` vide et une variable
+de mot de passe absente de la session. Il termine par le **stock par client** :
+`nb_vps × 11 190` adresses hors Google (la rampe complète d'un serveur) face
+au disponible de `shared/pool/pool.csv` — `client01` 3 VPS → 79 % du stock,
+`client02` 2 VPS → 78 %.
+
 ## Nettoyage des listes (autre dépôt)
 
 Le nettoyage reste dans `python-email-validator/email_cleaner` :
@@ -264,7 +292,7 @@ résumé.
 | P0a | CLI `python -m email_cleaner clean` (dépôt `email_validator`) | livré |
 | P0b | ce socle : arborescence, `lib/`, inventaire, rampe, pool | livré |
 | P1 | pool (265 262 adresses) + générateur du plan 6 jours (`lib/plan_6d.py`) | livré |
-| P2 | provisioning + preflight des 5 VPS | à venir |
+| P2 | provisioning + preflight des 5 VPS | en cours : contrôle d'inventaire (`lib/check_inventory.py`) livré ; preflight réseau (SSH, DNS, Postfix) à venir |
 | P3 | stats multi-serveurs + % hard par canal (`lib/stats_all.py`) | livré |
 | P4 | `schedule_day.py --server` (API BillionMail par serveur) | livré |
 | P5 | contrôle du soir par canal + gel automatique (`lib/gate_evening.py`, `state/gates.json`) | livré |

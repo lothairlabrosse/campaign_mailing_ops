@@ -38,8 +38,8 @@ bloc `clients`) :
 
 | Client | VPS | Listes |
 |---|---|---|
-| `client01` | vps01–vps03 | `A` + `B` |
-| `client02` | vps04–vps05 | `C` |
+| `client01` | vps03–vps05 | `A` + `B` |
+| `client02` | vps01–vps02 | `C` |
 
 Une adresse déjà attribuée à un client ne peut pas être réservée par l'autre :
 c'est la règle 1 ci-dessous, appliquée au niveau du client avant de l'être au
