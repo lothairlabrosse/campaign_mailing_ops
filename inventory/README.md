@@ -79,7 +79,9 @@ non https, un `spf` sans `ip4:<ip>`, une `ramp` ou un `status` inconnus, un
 Rien de sensible dans le dépôt :
 
 - mot de passe : `export BM_PASSWORD_VPS01=...` au moment de l'appel (ou
-  `security find-generic-password -s campaign_ops/vps01 -w` sur macOS), jamais
-  écrit dans un fichier du dépôt ;
+  `security add-generic-password -a "$USER" -s campaign_ops/vps01 -w` une fois,
+  puis `export BM_PASSWORD_VPS01="$(security find-generic-password -s
+  campaign_ops/vps01 -w)"`), jamais écrit dans un fichier du dépôt ; le champ
+  `api.password_env` ne porte que le **nom** de la variable ;
 - pas de clé privée SSH dans le dépôt : utiliser une clé dédiée du poste,
   restreinte par IP dans `~/.ssh/config` (alias `vps01`, …).

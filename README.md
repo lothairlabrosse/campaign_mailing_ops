@@ -209,6 +209,21 @@ BM_PASSWORD_VPS01=... python3 lib/schedule_day.py lots/vps01_j3.csv \
 python3 lib/test_schedule_day.py                                                   # vérification
 ```
 
+Le mot de passe, en pratique (jamais dans un fichier du dépôt) :
+
+```bash
+# 1. une fois, dans le Keychain macOS (demande le mot de passe, sans l'afficher)
+security add-generic-password -a "$USER" -s campaign_ops/vps01 -w
+# 2. à chaque session où l'on appelle --apply
+export BM_PASSWORD_VPS01="$(security find-generic-password -s campaign_ops/vps01 -w)"
+python3 lib/check_inventory.py --server vps01     # l'avertissement « $BM_PASSWORD_VPS01 absent » disparaît
+```
+
+Sans variable exportée, `schedule_day.py` demande le mot de passe au clavier
+(`getpass`, masqué) au moment du login. Un `export` tapé à la main reste dans
+l'historique du shell : préférer le Keychain, ou `read -s BM_PASSWORD_VPS01 &&
+export BM_PASSWORD_VPS01`.
+
 Garde-fous :
 
 - **le lot doit être celui du serveur** (`vps01_j<N>.csv`) : un lot d'un autre
