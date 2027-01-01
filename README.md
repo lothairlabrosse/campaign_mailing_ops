@@ -285,6 +285,15 @@ de mot de passe absente de la session. Il termine par le **stock par client** :
 au disponible de `shared/pool/pool.csv` — `client01` 3 VPS → 79 % du stock,
 `client02` 2 VPS → 78 %.
 
+**TLS du panneau** (prérequis de tout `schedule_day.py --apply`) : BillionMail
+doit servir un certificat Let's Encrypt pour `mail.<domaine>`, pas le certificat
+auto-signé `CN=*.example.com` qu'il génère quand le domaine n'était pas pointé à
+l'installation — `ssl_context()` ne couvre pas ce cas (`CERTIFICATE_VERIFY_FAILED`
+à la première requête). Le bouton « Auto SSL » de l'interface échoue ; la relance
+se fait sur le VPS avec `~/pycharmproject/email_cleaner/billionmail/fix_bm_ssl.sh`
+(lecture seule, puis `--apply --domain mail.<domaine>`) — explications et causes
+d'échec dans `ssl-panneau.md`, même dossier.
+
 ## Nettoyage des listes (autre dépôt)
 
 Le nettoyage reste dans `python-email-validator/email_cleaner` :
